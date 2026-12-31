@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(val, maxItems, maxItemLen) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || (val[0] is string && val[0].size() <= maxItemLen));
+    }
+
+    function isValidStashItem(data, userId) {
+      return data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.title, 1, 140)
+        && (data.category in ['idea', 'repo', 'ai-project', 'reference'])
+        && isValidString(data.summary, 0, 1000)
+        && isValidString(data.url, 0, 500)
+        && isValidString(data.repoSlug, 0, 120)
+        && isValidStringList(data.tags, 8, 40)
+        && isValidStringList(data.highlights, 6, 200)
+        && isValidString(data.notes, 0, 2000)
+        && (data.sourceType in ['screenshot', 'paste-image', 'url', 'note'])
+        && data.hasLocalImage is bool
+        && data.isPinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasRequiredCreateKeys(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'category',
+        'summary',
+        'url',
+        'repoSlug',
+        'tags',
+        'highlights',
+        'notes',
+        'sourceType',
+        'hasLocalImage',
+        'isPinned',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'category',
+        'summary',
+        'url',
+        'repoSlug',
+        'tags',
+        'highlights',
+        'notes',
+        'sourceType',
+        'hasLocalImage',
+        'isPinned',
+        'createdAt',
+        'updatedAt'
+      ]);
+    }
+
+    match /users/{userId}/items/{itemId} {
+      allow get: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(itemId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(itemId)
+        && hasRequiredCreateKeys(incoming())
+        && isValidStashItem(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(itemId)
+        && isValidStashItem(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().sourceType == existing().sourceType
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Toggle Pin
+          incoming().diff(existing()).affectedKeys().hasOnly(['isPinned', 'updatedAt'])
+          // Action: Edit Item Fields
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'category',
+            'summary',
+            'url',
+            'repoSlug',
+            'tags',
+            'highlights',
+            'notes',
+            'hasLocalImage',
+            'isPinned',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(itemId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

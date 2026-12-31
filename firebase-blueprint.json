@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "StashItem": {
+      "title": "StashItem",
+      "description": "A captured developer idea, GitHub repository, AI project lead, or interpreted screenshot entry belonging to a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated user who owns this item."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Concise item title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["idea", "repo", "ai-project", "reference"],
+          "description": "Primary organizational bucket."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Concise AI-generated or user-edited description."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional external link or GitHub repository URL."
+        },
+        "repoSlug": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional owner/repo shorthand for GitHub repositories."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of up to 8 lowercase topic tags (each <= 40 chars)."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Bounded list of up to 6 key takeaways (each <= 200 chars)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "User's personal freeform notes."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["screenshot", "paste-image", "url", "note"],
+          "description": "How the entry was captured."
+        },
+        "hasLocalImage": {
+          "type": "boolean",
+          "description": "Whether a compressed screenshot preview is cached locally in IndexedDB under this item ID."
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Whether this item is pinned to the top of the dashboard and compact widget."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "summary",
+        "url",
+        "repoSlug",
+        "tags",
+        "highlights",
+        "notes",
+        "sourceType",
+        "hasLocalImage",
+        "isPinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/StashItem" },
+      "description": "User-isolated collection of saved developer ideas, GitHub repos, AI projects, and screen captures."
+    }
+  }
+}
